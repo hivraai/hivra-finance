@@ -1150,6 +1150,8 @@
     "approveCannot": "No puede operar, mover dinero, cambiar tu plan ni ver tu facturación.",
     "approve": "Aprobar",
     "deny": "Cancelar",
+    "approveReturnsTo": "Al aprobar, vuelves a {host}.",
+    "approveUnknownHost": "{host} no es Claude ni ChatGPT. Aprueba solo si tú configuraste esta conexión y confías en ese sitio: leería tus herramientas de análisis en tu nombre.",
     "approveHint": "Puedes desconectarla cuando quieras desde Conecta tu IA.",
     "badRequest": "Esta solicitud de conexión ya no es válida. Empieza de nuevo desde Claude o ChatGPT."
   }

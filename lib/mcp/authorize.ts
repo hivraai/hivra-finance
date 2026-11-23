@@ -16,6 +16,22 @@ export async function parseAuthorize(q: URLSearchParams): Promise<AuthorizeReque
     return { clientId, clientName: client.name, redirectUri, challenge, state: q.get('state') ?? '' };
 }
 
+// The client's name is whatever it typed at registration, so the consent screen leads with where the
+// approval sends the code: the redirect host. Claude and ChatGPT call back to these hosts (or subdomains).
+const ASSISTANT_HOSTS = ['claude.ai', 'claude.com', 'chatgpt.com', 'chat.openai.com', 'openai.com'];
+export function redirectHost(uri: string): string {
+    try { return new URL(uri).host; } catch { return uri; }
+}
+export function isKnownAssistantHost(uri: string): boolean {
+    try {
+        const u = new URL(uri);
+        if (u.protocol !== 'https:') return false;
+        return ASSISTANT_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
+    } catch {
+        return false;
+    }
+}
+
 export function withParams(uri: string, p: Record<string, string>) {
     const u = new URL(uri);
     for (const [k, v] of Object.entries(p)) if (v) u.searchParams.set(k, v);

@@ -1150,6 +1150,8 @@
     "approveCannot": "It cannot trade, move money, change your plan or see your billing.",
     "approve": "Approve",
     "deny": "Cancel",
+    "approveReturnsTo": "After you approve, you go back to {host}.",
+    "approveUnknownHost": "{host} is not Claude or ChatGPT. Approve only if you set up this connection yourself and trust that site: it would read your research tools as you.",
     "approveHint": "You can disconnect it any time from Connect your AI.",
     "badRequest": "This connection request is not valid any more. Start again from Claude or ChatGPT."
   }
