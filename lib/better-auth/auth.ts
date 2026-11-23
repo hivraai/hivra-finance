@@ -3,6 +3,8 @@ import {mongodbAdapter} from "better-auth/adapters/mongodb";
 import {connectToDatabase, isWorkersRuntime} from "@/database/mongoose";
 import {nextCookies} from "better-auth/next-js";
 import { captcha, magicLink } from "better-auth/plugins";
+import { createAuthMiddleware, isAPIError } from "better-auth/api";
+import { revokeAllGrants } from "@/lib/mcp/oauth";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { cache } from "react";
@@ -13,6 +15,10 @@ import { resolveLocale } from "@/i18n/locale";
 
 
 type MongoDb = Parameters<typeof mongodbAdapter>[0];
+
+// Endpoints that prove control of the mailbox; on the first proof the account's earlier AI connections are revoked.
+const EMAIL_PROOF_PATHS = new Set(["/magic-link/verify", "/verify-email", "/email-otp/verify-email", "/sign-in/email-otp"]);
+const PASSWORD_CHANGE_PATHS = new Set(["/change-password", "/set-password"]);
 
 // Typed from the real config, so additional user fields (country, ...) show up in session types
 const createAuth = (database: MongoDb) => betterAuth({
@@ -37,6 +43,10 @@ const createAuth = (database: MongoDb) => betterAuth({
             autoSignIn: true,
             // A reset is how a victim takes an account back: sign out every other session (off by default)
             revokeSessionsOnPasswordReset: true,
+            // ...and every AI connection (MCP OAuth grant) made with the old password.
+            onPasswordReset: async ({ user }) => {
+                await revokeAllGrants(user.id, 'password reset');
+            },
             sendResetPassword: async ({ user, url }) => {
                 // Read the cookie now, while the user's request is still in scope
                 const locale = await resolveLocale().catch(() => undefined);
@@ -88,6 +98,17 @@ const createAuth = (database: MongoDb) => betterAuth({
         // Every new account (email link, Google, password) gets the welcome email from one place.
         databaseHooks: {
             user: {
+                // First proof of the email (magic link, verification link). better-auth's revokeUnprovenAccountAccess
+                // deletes the unproven password and sessions, then sets emailVerified; the AI connections made by
+                // whoever registered the address first go with them (security audit 2026-11-23). These paths only
+                // write the user row on that first flip, so an already verified user keeps their connections.
+                update: {
+                    after: async (user, ctx) => {
+                        if (user?.emailVerified === true && ctx?.path && EMAIL_PROOF_PATHS.has(ctx.path)) {
+                            await revokeAllGrants(user.id, `email proven (${ctx.path})`);
+                        }
+                    },
+                },
                 create: {
                     after: async (user) => {
                         const u = user as typeof user & { country?: string; investmentGoals?: string; riskTolerance?: string; preferredIndustry?: string };
@@ -104,6 +125,24 @@ const createAuth = (database: MongoDb) => betterAuth({
                     },
                 },
             },
+            // A removed sign-in method (the unproven password above, a deleted user) takes its AI connections with it.
+            account: {
+                delete: {
+                    after: async (account) => {
+                        if (account?.userId) await revokeAllGrants(String(account.userId), `sign-in method removed (${account.providerId})`);
+                    },
+                },
+            },
+        },
+        // A password change (signed in) revokes the AI connections too; a reset does it in onPasswordReset.
+        hooks: {
+            after: createAuthMiddleware(async (ctx) => {
+                if (!PASSWORD_CHANGE_PATHS.has(ctx.path) || isAPIError(ctx.context.returned)) return;
+                // change-password answers { token, user }; set-password only { status }, so fall back to the session.
+                const returned = ctx.context.returned as { user?: { id?: string } } | undefined;
+                const userId = returned?.user?.id ?? ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id;
+                if (userId) await revokeAllGrants(userId, `password changed (${ctx.path})`);
+            }),
         },
         plugins: [
             // Passwordless: a one-time sign-in link by email, valid 15 minutes. Creates the account on first use.

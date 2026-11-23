@@ -102,3 +102,17 @@ export async function listGrants(userId: string) {
 export async function revokeClient(userId: string, clientId: string) {
     await (await col<Grant>('oauth_grants')).updateMany({ userId, clientId, revokedAt: null }, { $set: { revokedAt: new Date() } });
 }
+
+// Security audit 2026-11-23: an AI connection must not outlive a change of who controls the account.
+// Called when an email is first proven (magic link / verification: better-auth then strips the unproven
+// password and sessions, and this strips the grants made with them), on a password reset or change,
+// and when a sign-in method is removed. Pending codes go too, so one approved a minute ago can't be redeemed.
+export async function revokeAllGrants(userId: string, reason: string) {
+    if (!userId) return;
+    const [grants, codes] = await Promise.all([col<Grant>('oauth_grants'), col<Code>('oauth_codes')]);
+    const [g] = await Promise.all([
+        grants.updateMany({ userId: String(userId), revokedAt: null }, { $set: { revokedAt: new Date() } }),
+        codes.deleteMany({ userId: String(userId) }),
+    ]);
+    if (g.modifiedCount) console.log(`[mcp] revoked ${g.modifiedCount} AI connection(s) for a user: ${reason}`);
+}
