@@ -8,6 +8,8 @@ import { analyze, netPremium, payoffNow, positionGreeks, type Leg } from '@/lib/
 import { backtestOptions, backtestStock, type OptionStrategy, type StockStrategy } from '@/lib/quant/backtest';
 import { OPTION_PARAMS, STOCK_PARAMS, cleanParams } from '@/lib/quant/backtest-presets';
 import { SIGNAL_TOOL_DEFS, runSignalTool } from '@/lib/signals/tools';
+import { BACKTESTS, takeBacktest, type Plan } from '@/lib/agent/meter';
+import { FREE_NEW_TICKERS_PER_DAY, takeTickerSlot } from '@/lib/agent/ticker-quota';
 
 type Json = Record<string, unknown>;
 const r2 = (n: number | null | undefined, d = 2) => (n == null || !Number.isFinite(n) ? null : Math.round(n * 10 ** d) / 10 ** d);
@@ -86,10 +88,30 @@ function reportOut(rep: ReturnType<typeof backtestStock>) {
     };
 }
 
-export async function runTool(name: string, input: Json, { paid = false }: { paid?: boolean } = {}): Promise<Json> {
+// Who is calling: the analyst (app/api/agent) and the MCP server (app/api/mcp) both pass the member's id and plan.
+export type ToolContext = { userId: string; plan: Plan };
+
+// Free plans: price history for a ticker outside the popular list counts toward a daily cap (lib/agent/ticker-quota.ts).
+async function assertTickerAllowed(symbol: string, ctx: ToolContext) {
+    if (ctx.plan !== 'free') return;
+    if (!(await takeTickerSlot(ctx.userId, symbol))) {
+        throw new Error(`The free plan covers price history for ${FREE_NEW_TICKERS_PER_DAY()} tickers a day beyond the most traded ones, and today's are used. ${symbol} needs Pro, or try again tomorrow.`);
+    }
+}
+
+// The plan's monthly backtests, the same count the Backtest page uses (lib/actions/backtest.actions.ts).
+async function assertBacktestAllowed(ctx: ToolContext) {
+    if (!(await takeBacktest(ctx.userId, ctx.plan))) {
+        throw new Error(`This plan includes ${BACKTESTS[ctx.plan]} backtests a month and they are used. Upgrade on the Billing page for more.`);
+    }
+}
+
+export async function runTool(name: string, input: Json, ctx: ToolContext): Promise<Json> {
+    const paid = ctx.plan !== 'free';
     switch (name) {
         case 'get_technicals': {
             const symbol = sym(input);
+            await assertTickerAllowed(symbol, ctx);
             const s = summarize(await getRecentBars(symbol));
             if (!s) throw new Error(`No price history for ${symbol}`);
             return { symbol, ...JSON.parse(JSON.stringify(s, (_k, v) => (typeof v === 'number' ? r2(v, 3) : v))), note: 'Daily bars, consolidated US tape (Databento), split-adjusted by detection.' };
@@ -146,6 +168,8 @@ export async function runTool(name: string, input: Json, { paid = false }: { pai
             const symbol = sym(input);
             const name_ = String(input.strategy);
             if (!Object.hasOwn(STOCK_PARAMS, name_)) throw new Error('Unknown strategy');
+            await assertTickerAllowed(symbol, ctx);
+            await assertBacktestAllowed(ctx);
             let bars = await getFullBars(symbol);
             if (typeof input.start === 'string') bars = bars.filter((b) => b.date >= (input.start as string));
             const strat = { name: name_, ...cleanParams(STOCK_PARAMS[name_], input.params) } as StockStrategy;
@@ -155,6 +179,8 @@ export async function runTool(name: string, input: Json, { paid = false }: { pai
             const symbol = sym(input);
             const name_ = String(input.strategy);
             if (!Object.hasOwn(OPTION_PARAMS, name_)) throw new Error('Unknown strategy');
+            await assertTickerAllowed(symbol, ctx);
+            await assertBacktestAllowed(ctx);
             let bars = await getFullBars(symbol);
             if (typeof input.start === 'string') bars = bars.filter((b) => b.date >= (input.start as string));
             const strat = { name: name_, ...cleanParams(OPTION_PARAMS[name_], input.params) } as OptionStrategy;

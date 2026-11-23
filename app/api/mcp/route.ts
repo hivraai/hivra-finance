@@ -2,8 +2,9 @@
 // after the member approves them ("Connect your AI"), by text or by voice in their apps.
 // The tools are the AI analyst's own (lib/agent/tools.ts, which includes the market signals), so
 // the analyst, the MCP and the screens always describe the same numbers. Plan gates are the same:
-// market signals need Pro or Elite, new option chains need a paid plan.
-import { TOOL_DEFS, runTool } from '@/lib/agent/tools';
+// market signals need Pro or Elite, new option chains need a paid plan, backtests count against the
+// plan's monthly allowance and a free plan fetches a capped number of new tickers a day.
+import { TOOL_DEFS, runTool, type ToolContext } from '@/lib/agent/tools';
 import { getAccount } from '@/lib/agent/meter';
 import { verifyAccess, appOrigin } from '@/lib/mcp/oauth';
 import { CORS } from '@/lib/mcp/metadata';
@@ -33,7 +34,7 @@ function unauthorized(req: Request) {
     });
 }
 
-async function handle(m: Rpc, ctx: { userId: string; paid: boolean }) {
+async function handle(m: Rpc, ctx: ToolContext) {
     switch (m.method) {
         case 'initialize': {
             const asked = String(m.params?.protocolVersion ?? '');
@@ -59,7 +60,7 @@ async function handle(m: Rpc, ctx: { userId: string; paid: boolean }) {
                 return ok(m.id, { content: [{ type: 'text', text: 'Too many requests this hour. Try again later.' }], isError: true });
             }
             try {
-                const out = await runTool(name, (m.params?.arguments ?? {}) as Record<string, unknown>, { paid: ctx.paid });
+                const out = await runTool(name, (m.params?.arguments ?? {}) as Record<string, unknown>, ctx);
                 return ok(m.id, { content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: out });
             } catch (e) {
                 return ok(m.id, { content: [{ type: 'text', text: e instanceof Error ? e.message : 'Tool failed' }], isError: true });
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
     const grant = await verifyAccess(bearer);
     if (!grant) return unauthorized(req);
     const account = await getAccount(grant.userId, grant.email);
-    const ctx = { userId: grant.userId, paid: account.plan !== 'free' };
+    const ctx: ToolContext = { userId: grant.userId, plan: account.plan };
 
     const body = await req.json().catch(() => null) as Rpc | Rpc[] | null;
     if (!body) return Response.json(err(null, -32700, 'Parse error'), { status: 400, headers: CORS });
