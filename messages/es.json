@@ -39,7 +39,7 @@
     "pageTitle": "Mesa de opciones",
     "pageSub": "Cadenas al último cierre, constructor de estrategias, resultado y griegas",
     "badSymbol": "Escribe un ticker de acción o ETF de EE. UU.",
-    "noChain": "No encontramos una cadena de opciones para {symbol}.",
+    "noChain": "La cadena de opciones de {symbol} aún no está lista. Intente de nuevo en unos minutos.",
     "asOf": "Precios al cierre del {date}",
     "atmIv": "IV ATM",
     "expMove": "Movimiento esperado",

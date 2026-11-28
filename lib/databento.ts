@@ -194,12 +194,24 @@ export function parseOcc(occ: string): Omit<ChainQuote, 'bid' | 'ask' | 'bidSize
     };
 }
 
-// US market close in UTC for a date (16:00 New York, DST aware).
+// NYSE full holidays and 13:00 early closes (2026-2027). A holiday has no chain, and an early
+// close has no quotes at 16:00, so asking for either only burns time and the dearer 1-second
+// fallback. Black Friday 2026 (half day after Thanksgiving) is what showed it.
+const MARKET_HOLIDAYS = new Set([
+    '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03',
+    '2026-09-07', '2026-11-26', '2026-12-25',
+    '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05',
+    '2027-09-06', '2027-11-25', '2027-12-24',
+]);
+const EARLY_CLOSES = new Set(['2026-11-27', '2026-12-24', '2027-11-26']);
+
+// US market close in UTC for a date (16:00 New York, 13:00 on an early close, DST aware).
 function closeUtc(date: string): Date {
     const probe = new Date(`${date}T20:00:00Z`);
     const ny = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false }).format(probe);
     const offset = 20 - Number(ny); // 4 in summer, 5 in winter
-    return new Date(`${date}T${String(16 + offset).padStart(2, '0')}:00:00Z`);
+    const hour = EARLY_CLOSES.has(date) ? 13 : 16;
+    return new Date(`${date}T${String(hour + offset).padStart(2, '0')}:00:00Z`);
 }
 
 function toChain(symbol: string, csv: string, asOf: string): Chain {
@@ -217,7 +229,7 @@ function toChain(symbol: string, csv: string, asOf: string): Chain {
 // The chain as of the close: the last 1-minute CBBO (SPY ~$0.02, AAPL ~$0.005). The 1-second CBBO is
 // asked only if that fails or comes back empty: it costs 25-40x more (SPY ~$0.76), so it is never
 // raced in parallel any more (it was, for speed, and was billed on every load).
-async function chainAt(symbol: string, date: string, kind: DatabentoKind = 'chain'): Promise<Chain> {
+async function chainAt(symbol: string, date: string, kind: DatabentoKind = 'chain', abort?: AbortSignal): Promise<Chain> {
     const close = closeUtc(date);
     const base = { dataset: 'OPRA.PILLAR', symbols: `${symbol}.OPT`, stype_in: 'parent', encoding: 'csv', pretty_px: 'true', pretty_ts: 'true', map_symbols: 'true' };
     const shapes = [
@@ -227,13 +239,13 @@ async function chainAt(symbol: string, date: string, kind: DatabentoKind = 'chai
     const errors: string[] = [];
     for (const params of shapes) {
         try {
-            const chain = toChain(symbol, await billed(kind, params, 55_000), close.toISOString());
+            const chain = toChain(symbol, await billed(kind, params, 55_000, abort), close.toISOString());
             if (chain.quotes.length) return chain;
             errors.push(`${params.schema}: empty chain`);
         } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
             errors.push(`${params.schema}: ${msg}`);
-            if (msg.includes('daily cap')) break;
+            if (msg.includes('daily cap') || abort?.aborted) break;
         }
     }
     throw new Error(errors.join(' | '));
@@ -245,19 +257,24 @@ function candidateDays(endTs: number, n = 6): string[] {
     const d = new Date(endTs);
     for (let i = 0; out.length < n && i < 14; i++) {
         const date = d.toISOString().slice(0, 10);
-        if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6 && closeUtc(date).getTime() <= endTs) out.push(date);
+        if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6 && !MARKET_HOLIDAYS.has(date) && closeUtc(date).getTime() <= endTs) out.push(date);
         d.setUTCDate(d.getUTCDate() - 1);
     }
     return out;
 }
 
-async function fetchAndStore(symbol: string, day: string, kind: DatabentoKind = 'chain'): Promise<Chain> {
-    const chain = await chainAt(symbol, day, kind);
+async function fetchAndStore(symbol: string, day: string, kind: DatabentoKind = 'chain', abort?: AbortSignal): Promise<Chain> {
+    const chain = await chainAt(symbol, day, kind, abort);
     const db = await connectToDatabase();
     await optionChainModel(db).updateOne({ symbol, day }, { $set: { asOf: chain.asOf, quotes: chain.quotes } }, { upsert: true })
-        .catch((e) => console.warn('[databento] store chain', symbol, day, e instanceof Error ? e.message : e));
+        .catch((e) => console.warn('[databento] store chain', symbol, day, `${chain.quotes.length} quotes`, e instanceof Error ? e.message : e));
     return chain;
 }
+
+// A visitor waiting on a live fetch gets an answer inside the page's 120 s limit: past this the
+// fetch is dropped and the page says the chain is not ready, instead of spinning until the
+// function is killed (NVDA, 2026-11-28).
+const LIVE_BUDGET_MS = 75_000;
 
 const refreshing = new Set<string>();
 
@@ -284,9 +301,11 @@ export async function getChain(symbol: string, { fetch = true }: { fetch?: boole
         return { underlying: symbol, asOf: stored.asOf, quotes: stored.quotes };
     }
     if (!fetch) return null;
+    const budget = AbortSignal.timeout(LIVE_BUDGET_MS);
     for (const day of days.slice(0, 2)) {
+        if (budget.aborted) break;
         try {
-            return await fetchAndStore(symbol, day);
+            return await fetchAndStore(symbol, day, 'chain', budget);
         } catch (e) {
             console.warn('[databento] chain', symbol, day, e instanceof Error ? e.message : e);
         }

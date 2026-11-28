@@ -39,7 +39,7 @@
     "pageTitle": "Options desk",
     "pageSub": "Chains as of the last close, strategy builder, payoff and Greeks",
     "badSymbol": "Enter a US stock or ETF ticker.",
-    "noChain": "No option chain found for {symbol}.",
+    "noChain": "The {symbol} option chain is not ready yet. Try again in a few minutes.",
     "asOf": "Prices as of the {date} close",
     "atmIv": "ATM IV",
     "expMove": "Expected move",
