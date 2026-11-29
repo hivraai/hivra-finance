@@ -1,0 +1,16 @@
+.ht{--bg:#0e0f13;--card:#15171b;--line:#25282e;--text:#eef0f4;--faint:#8a8f98;--brand:#87b1fd;--down:#f2706a;
+  height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--text);
+  font:12px/1.35 Inter,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ht.light{--bg:#fff;--card:#f6f7f9;--line:#e3e5ea;--text:#0e0f13;--faint:#6a707c;--brand:#2f5db8;--down:#c8372f}
+.ht-bar{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}
+.ht-bar input{flex:1;min-width:0;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:inherit}
+.ht-bar span{color:var(--faint);font-size:11px;white-space:nowrap}
+.ht-scroll{flex:1;overflow:auto}
+.ht table{border-collapse:collapse;width:max-content;min-width:100%}
+.ht th{position:sticky;top:0;background:var(--bg);color:var(--faint);font-weight:500;font-size:11px;text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap;user-select:none}
+.ht th.n,.ht td.n{text-align:right}
+.ht td{padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+.ht tr:hover td{background:var(--card)}
+.ht .neg{color:var(--down)}
+.ht a{color:var(--brand)}
+.ht-msg{padding:16px;color:var(--faint)}

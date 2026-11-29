@@ -40,6 +40,72 @@ subprocess.run([py, "-m", "alembic", "upgrade", "head"], check=True)
 print("[terminal] organization and administrator", flush=True)
 subprocess.run([py, "-m", "scripts.init_users"], check=True)
 
+
+# ── HIVRA setup, idempotent on every start ──────────────────────────────────────────────────
+# 1. The OpenBB data engine (service terminal-data, private network) as the organization's
+#    data backend, so every member has its panels without connecting anything.
+# 2. Our widget plugins (baked into the image under WIDGET_PLUGINS_DIR): approved and enabled.
+#    hivra-table draws the engine's `table` panels, hivra-charts its `chart` panels.
+# A failure here is logged and the terminal still starts.
+import json  # noqa: E402
+
+
+def admin(*args: str):
+    r = subprocess.run([py, "-m", "scripts.workspace_admin", *args, "--json"], capture_output=True, text=True)
+    if r.returncode != 0:
+        print(f"[terminal] admin {' '.join(args[:3])} failed: {(r.stderr or r.stdout)[-400:]}", flush=True)
+        return None
+    out = r.stdout
+    # The tool may print a line before its JSON: decode from the first bracket.
+    for i, ch in enumerate(out):
+        if ch in "[{":
+            try:
+                return json.JSONDecoder().raw_decode(out[i:])[0]
+            except ValueError:
+                continue
+    return out
+
+
+def find_entity(value):
+    if isinstance(value, dict):
+        if value.get("name") == "HIVRA Finance" and value.get("uuid"):
+            return value["uuid"]
+        value = list(value.values())
+    if isinstance(value, list):
+        for item in value:
+            found = find_entity(item)
+            if found:
+                return found
+    return None
+
+
+try:
+    entity = find_entity(admin("entity", "list"))
+    data_url = os.environ.get("TERMINAL_DATA_URL", "http://terminal-data.railway.internal:6900").strip()
+    if entity and data_url:
+        current = admin("data-backend", "list", entity) or []
+        if isinstance(current, dict):
+            current = current.get("items") or current.get("data") or []
+        rows = [b for b in current if isinstance(b, dict)] if isinstance(current, list) else []
+        print(f"[terminal] organization data backends: {[(b.get('name'), b.get('url')) for b in rows]}", flush=True)
+        names = {b.get("name"): str(b.get("url") or "").rstrip("/") for b in rows}
+        # Re-adding drops the roles' access to it, so touch it only when the address really changed.
+        if names.get("HIVRA Data") != data_url.rstrip("/"):
+            if "HIVRA Data" in names:
+                admin("data-backend", "delete", entity, "--name", "HIVRA Data")
+            admin("data-backend", "add", entity, "--name", "HIVRA Data", "--url", data_url)
+            print(f"[terminal] data backend HIVRA Data -> {data_url}", flush=True)
+    plugins_dir = pathlib.Path(os.environ.get("WIDGET_PLUGINS_DIR", ""))
+    if plugins_dir.is_dir():
+        admin("plugin", "rescan")
+        for plugin_dir in sorted(p for p in plugins_dir.iterdir() if p.is_dir()):
+            for version_dir in sorted(v for v in plugin_dir.iterdir() if v.is_dir()):
+                admin("plugin", "approve", plugin_dir.name, version_dir.name, "--acknowledge")
+            admin("plugin", "enable", plugin_dir.name, "--all")
+            print(f"[terminal] plugin {plugin_dir.name} approved and enabled", flush=True)
+except Exception as exc:  # setup must never keep the terminal down
+    print(f"[terminal] HIVRA setup skipped: {exc}", flush=True)
+
 print("[terminal] starting worker and API", flush=True)
 children = [
     subprocess.Popen([py, "base_workers.py"]),

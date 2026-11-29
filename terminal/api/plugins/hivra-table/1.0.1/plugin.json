@@ -1,0 +1,31 @@
+{
+  "manifestVersion": 1,
+  "id": "hivra-table",
+  "name": "HIVRA tables",
+  "description": "Draws the table panels of the HIVRA data engine: sortable, filterable, dense, with CSV export.",
+  "publisher": { "name": "HIVRA Finance" },
+  "icon": "assets/icon.svg",
+  "host": { "api": 1, "afm": "0.11" },
+  "entry": { "module": "entry.js", "styles": ["entry.css"] },
+  "contributes": {
+    "widgets": [
+      {
+        "id": "table",
+        "name": "HIVRA table",
+        "description": "A backend's rows as a dense table: click a header to sort, type to filter, export to CSV.",
+        "category": "Tables",
+        "handles": [
+          {
+            "type": "table",
+            "response": {
+              "accepts": "json",
+              "description": "Rows as a JSON array of objects (or an object whose `results` is that array). Columns come from the rows' keys."
+            }
+          }
+        ],
+        "permissions": ["core:data:read", "core:export:provide", "core:copilot:context"],
+        "grid": { "w": 20, "h": 12, "minW": 6, "minH": 4 }
+      }
+    ]
+  }
+}
