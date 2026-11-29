@@ -474,6 +474,7 @@
     "agent": "Analista IA",
     "options": "Mesa de opciones",
     "backtest": "Backtest",
+    "terminal": "Terminal",
     "agentShort": "IA",
     "optionsShort": "Opciones",
     "more": "Más",

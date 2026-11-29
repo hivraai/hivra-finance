@@ -474,6 +474,7 @@
     "agent": "AI analyst",
     "options": "Options desk",
     "backtest": "Backtest",
+    "terminal": "Terminal",
     "agentShort": "AI",
     "optionsShort": "Options",
     "more": "More",

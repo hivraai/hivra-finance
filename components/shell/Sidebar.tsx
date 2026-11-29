@@ -4,7 +4,7 @@ import Wordmark from "@/components/marketing/Wordmark";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Activity, BookOpen, Cable, ChevronRight, CreditCard, FlaskConical, LayoutDashboard, LifeBuoy, LogOut, Radar, Search, Sigma, Sparkles, Star } from "lucide-react";
+import { Activity, BookOpen, Cable, ChevronRight, CreditCard, FlaskConical, LayoutDashboard, LifeBuoy, LogOut, MonitorUp, Radar, Search, Sigma, Sparkles, Star } from "lucide-react";
 import { openSearch } from "@/components/SearchCommand";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { signOut } from "@/lib/actions/auth.actions";
@@ -93,6 +93,11 @@ const Sidebar = ({ user, watchlist }: SidebarProps) => {
                 <Link href="/backtest" className={cn('side-item', pathname === '/backtest' && 'is-active')}>
                     <FlaskConical /> {t('backtest')}
                 </Link>
+                {/* The HIVRA Finance Terminal (terminal.hivra.ai): /terminal sends Pro and Elite there, others to Billing. */}
+                <a href="/terminal" target="_blank" rel="noopener" className="side-item">
+                    <MonitorUp /> <span className="flex-1">{t('terminal')}</span>
+                    <span className="pill is-brand h-[18px] px-1.5 text-[10px]">PRO</span>
+                </a>
                 <SignalGroups pathname={pathname} />
             </nav>
 
