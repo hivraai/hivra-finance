@@ -1,0 +1,45 @@
+/* HIVRA Terminal theme: black, amber accent, dense monospace. Loaded by WL_STYLESHEET=/brand/theme.css.
+   Palette steps are overridden so every semantic property that refers to them follows. */
+:root,
+.dark {
+  --font-family: "Cascadia Mono", Consolas, "SF Mono", Menlo, "Roboto Mono", "DejaVu Sans Mono", monospace;
+
+  /* Brand: amber */
+  --color-main-50: #ffc266;
+  --color-main-100: #ff9f1a;
+  --color-main-200: #c77700;
+  --color-main-contrast: #000000;
+
+  /* Neutral blacks instead of FINOS teal-navy */
+  --color-base-100: #000000;
+  --color-dark-50: #9a9a9a;
+  --color-dark-100: #7a7a7a;
+  --color-dark-200: #5e5e5e;
+  --color-dark-300: #4a4a4a;
+  --color-dark-400: #3a3a3a;
+  --color-dark-500: #303030;
+  --color-dark-600: #262626;
+  --color-dark-700: #1d1d1d;
+  --color-dark-750: #171717;
+  --color-dark-800: #111111;
+  --color-dark-850: #0b0b0b;
+  --color-dark-900: #060606;
+
+  /* Market colors */
+  --color-success-100: #26d07c;
+  --color-error-100: #ff4d4d;
+  --link-color: #ffb547;
+}
+
+.dark {
+  --surface-page: #000000;
+  --surface-header: #060606;
+  --surface-card: #0b0b0b;
+  --general-label: #e8e8e8;
+}
+
+/* Sign-in button: the provider is HIVRA, not Okta (the label is replaced in the bundle; hide Okta's mark). */
+button svg use[href*="okta"],
+button svg use[*|href*="okta"] {
+  display: none;
+}
