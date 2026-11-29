@@ -9,6 +9,11 @@ else:
     raise SystemExit("[summary] widgets.json unreachable")
 print("[summary]", len(w), "widgets", dict(collections.Counter(x.get("type") for x in w.values())), flush=True)
 print("[summary] categories", dict(collections.Counter(x.get("category") or "?" for x in w.values())), flush=True)
+by_provider = collections.defaultdict(list)
+for k in w:
+    by_provider[k.rsplit("_obb", 1)[0].rsplit("_", 1)[-1]].append(k)
+print("[summary] providers", {p: len(v) for p, v in sorted(by_provider.items())}, flush=True)
+print("[summary] tiingo", sorted(k for k in w if "tiingo" in k), flush=True)
 for t in ("table", "chart", "metric", "markdown"):
     k = next((k for k, v in w.items() if v.get("type") == t), None)
     if k: print("[summary] sample", t, json.dumps(w[k])[:700], flush=True)
