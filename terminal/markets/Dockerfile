@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 HOME=/home/obb
 RUN useradd -m -u 1000 obb
 RUN pip install \
     "openbb-core[pandas]>=1.6.10,<2" "openbb-platform-api>=1.3,<2" \
-    "openbb-equity<2" "openbb-news<2" "openbb-etf<2" "openbb-currency<2" "openbb-crypto<2" \
+    "openbb-equity<2" "openbb-news<2" "openbb-etf<2" "openbb-currency<2" "openbb-crypto<2" "openbb-sec<2" \
     "openbb-charting<4" "openbb-tiingo<2" "pytz"
 COPY start.sh /start.sh
 COPY summary.py hivra_app.py /home/obb/

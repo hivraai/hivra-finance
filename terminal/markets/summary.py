@@ -17,3 +17,9 @@ print("[summary] tiingo", sorted(k for k in w if "tiingo" in k), flush=True)
 for t in ("table", "chart", "metric", "markdown"):
     k = next((k for k, v in w.items() if v.get("type") == t), None)
     if k: print("[summary] sample", t, json.dumps(w[k])[:700], flush=True)
+# The ticker box of each stock panel, so a page can link them (same paramName + option source).
+for k in sorted(w):
+    ps = [p for row in (w[k].get("params") or []) for p in (row if isinstance(row, list) else [row])]
+    sym = next((p for p in ps if isinstance(p, dict) and p.get("paramName") == "symbol"), None)
+    keys = ("type", "optionsEndpoint", "optionsParams", "multiSelect", "value")
+    print("[summary] sym", k, "|", w[k].get("name"), "|", json.dumps({x: sym.get(x) for x in keys if x in sym}) if sym else "-", flush=True)

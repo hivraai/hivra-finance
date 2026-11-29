@@ -49,6 +49,9 @@ def adapt(widgets: dict) -> dict:
     for key, w in widgets.items():
         if not isinstance(w, dict) or w.get("type") not in DRAWN:
             continue
+        # Cboe answers our server with 403 (its quotes CDN blocks it): its panels could only fail.
+        if "_cboe_" in key:
+            continue
         w = dict(w)
         if w["type"] in ("table", "chart"):
             w.pop("data", None)

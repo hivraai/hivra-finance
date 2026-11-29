@@ -64,6 +64,10 @@ def adapt(widgets: dict) -> dict:
                     k: v for k, v in op.items()
                     if not (isinstance(v, str) and v.startswith("$") and v[1:] not in names)
                 }
+        # OpenBB's default start date is today, which shows nothing on a weekend: open on a range.
+        for x in flat:
+            if x.get("paramName") == "start_date" and x.get("type") == "date":
+                x["value"] = "$currentDate-1w" if key.startswith("news_") else "$currentDate-1y"
         grid = w.get("gridData")
         if isinstance(grid, dict) and isinstance(grid.get("w"), (int, float)) and grid["w"] > 40:
             w["gridData"] = {**grid, "w": 40}  # the terminal's grid is 40 columns wide
@@ -71,11 +75,39 @@ def adapt(widgets: dict) -> dict:
     return out
 
 
+def _stock_app() -> dict:
+    """The "Stock" page: OpenBB panels only, all following one ticker (the Symbol group)."""
+    layout = [  # 40-column grid
+        ("equity_price_historical_tiingo_obb_chart", 0, 0, 26, 18),
+        ("news_company_tiingo_obb", 26, 0, 14, 18),
+        ("equity_fundamental_income_sec_obb", 0, 18, 20, 14),
+        ("equity_fundamental_balance_sec_obb", 20, 18, 20, 14),
+        ("equity_fundamental_cash_sec_obb", 0, 32, 20, 14),
+        ("equity_ownership_insider_trading_sec_obb", 20, 32, 20, 14),
+        ("equity_price_historical_tiingo_obb", 0, 46, 20, 14),
+        ("equity_fundamental_filings_sec_obb", 20, 46, 20, 14),
+    ]
+    ids = [i for i, *_ in layout]
+    return {
+        "name": "Stock",
+        "description": "One ticker, the whole company: price chart, news, financial statements, insiders and filings.",
+        "img": "", "img_dark": "", "img_light": "",
+        "allowCustomization": True,
+        "tabs": {"": {"id": "", "name": "", "layout": [
+            {"i": i, "x": x, "y": y, "w": w, "h": h, "groups": ["Symbol"]} for i, x, y, w, h in layout
+        ]}},
+        "groups": [{"name": "Symbol", "type": "param", "paramName": "symbol", "widgetIds": ids, "defaultValue": "AAPL"}],
+        "prompts": [],
+    }
+
+
 def create_app():
     from openbb_core.api.rest_api import app
 
     @app.middleware("http")
     async def terminal_adapter(request, call_next):
+        if request.url.path == "/apps.json":
+            return JSONResponse([_stock_app()])
         response = await call_next(request)
         if response.status_code != 200:
             return response
