@@ -10,10 +10,20 @@ data from hivra-finance.
 | Service | What | Address |
 |---|---|---|
 | `terminal-api` | `terminal/api` here: the Workspace API + worker in one container (they share the volume at `/opt/code/local_storage`) | https://terminal-api.hivra.ai |
-| `terminal-web` | image `finos/workspace-web` | https://terminal.hivra.ai |
-| `terminal-agent` | image `finos/workspace-agent` (needs the model provider key) | https://terminal-agent.hivra.ai |
+| `terminal-web` | `terminal/web` (FINOS web + HIVRA brand) | https://terminal.hivra.ai |
+| `terminal-agent` | `terminal/agent` (FINOS agent, HIVRA name; OpenRouter key) | https://terminal-agent.hivra.ai |
 | `agent-mcp` | image `finos/workspace-agent-mcp`, private only (`agent-mcp.railway.internal:8787`) | — |
-| `Postgres`, `Redis` | Railway databases | private |
+| `MySQL`, `Redis` | Railway databases | private |
+
+`terminal-web` and `terminal-agent` are our own builds too (`terminal/web`: HIVRA logos, black/amber
+theme, "Sign in with HIVRA"; `terminal/agent`: introduces itself as the HIVRA Terminal agent). Their
+image sources were disconnected: a service still sourced from the Docker image redeploys the PLAIN
+image on any variable change. Deploy from `terminal/api`: `railway up ../web --path-as-root --service terminal-web --ci`.
+In Git Bash, set `MSYS_NO_PATHCONV=1` before any `railway variables --set X=/path`: it rewrites
+`/brand/...` into `C:/Program Files/Git/brand/...`.
+
+The database is **MySQL**: on Postgres this alpha fails at the first sign-in
+(`type "chatmessagerole" does not exist`).
 
 Deploy the API: `cd terminal/api && railway up . --path-as-root --service terminal-api --ci`.
 Always from `terminal/api` (linked to `hivra-terminal`); from the repo root the CLI creates a stray project.
