@@ -17,6 +17,7 @@ RUN node /ours/seal.mjs /ours && rm /ours/seal.mjs && cp -r /ours/* /out/
 
 FROM finos/workspace-backend:v0.1.0-alpha.1
 COPY --chown=1000:1000 start.py /opt/code/terminal_start.py
+COPY --chown=1000:1000 grant_data.py /opt/code/terminal_grant_data.py
 COPY --from=charts --chown=1000:1000 /out/ /opt/widget-plugins/
 ENV WIDGET_PLUGINS_DIR=/opt/widget-plugins
 CMD ["python", "/opt/code/terminal_start.py"]

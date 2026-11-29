@@ -20,14 +20,15 @@ storage.mkdir(parents=True, exist_ok=True)
 
 # The organization and its first administrator come from the environment, so no address
 # is committed. init_users finds the organization by name: never change the name.
-admin = os.environ.get("TERMINAL_ADMIN_EMAIL", "").strip()
-if not admin:
+# TERMINAL_ADMIN_EMAIL may list several addresses, comma-separated (the team's own logins).
+admins = [a.strip() for a in os.environ.get("TERMINAL_ADMIN_EMAIL", "").split(",") if "@" in a]
+if not admins:
     sys.exit("[terminal] TERMINAL_ADMIN_EMAIL is not set")
 cfgs = pathlib.Path("scripts/cfgs")
 cfgs.mkdir(parents=True, exist_ok=True)
 cfgs.joinpath("hivra.toml").write_text(
     '[entity]\nname = "HIVRA Finance"\n\n'
-    f'[[admins]]\nemail = "{admin}"\nfirst_name = "HIVRA"\nlast_name = "Admin"\n'
+    + "".join(f'[[admins]]\nemail = "{a}"\nfirst_name = "HIVRA"\nlast_name = "Admin"\n\n' for a in admins)
 )
 
 user_create = pathlib.Path("user_create.json")
@@ -81,6 +82,10 @@ def find_entity(value):
 
 try:
     entity = find_entity(admin("entity", "list"))
+    # init_users only sets the superuser flag on an existing login; the admin pages also need the
+    # organization's admin user type, so each listed admin gets it (no-op when already admin).
+    for email in admins[1:] if entity else []:
+        admin("user", "move", "--entity-uuid", entity, "--email", email, "--role", "admin")
     data_url = os.environ.get("TERMINAL_DATA_URL", "http://terminal-data.railway.internal:6900").strip()
     if entity and data_url:
         current = admin("data-backend", "list", entity) or []
@@ -95,6 +100,9 @@ try:
                 admin("data-backend", "delete", entity, "--name", "HIVRA Data")
             admin("data-backend", "add", entity, "--name", "HIVRA Data", "--url", data_url)
             print(f"[terminal] data backend HIVRA Data -> {data_url}", flush=True)
+        # Unlock it for the roles (source level only; its panels are chosen in Admin).
+        roles = [r.strip() for r in os.environ.get("TERMINAL_DATA_ROLES", "Agent User").split(",") if r.strip()]
+        subprocess.run([py, "terminal_grant_data.py", entity, "HIVRA Data", *roles])
     plugins_dir = pathlib.Path(os.environ.get("WIDGET_PLUGINS_DIR", ""))
     if plugins_dir.is_dir():
         admin("plugin", "rescan")
