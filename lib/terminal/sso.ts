@@ -2,7 +2,7 @@
 // hivra-finance is the OpenID provider; the terminal uses it through its "Okta" slot, which is plain
 // OIDC discovery + authorization code + PKCE (S256) + an RS256 ID token with a verified email and the nonce.
 // The terminal is a PUBLIC client: no shared secret. PKCE plus the one fixed redirect address protect the code.
-// Only Elite members and the team get a code; the plan is checked again when the code is exchanged.
+// Only Pro and Elite members and the team get a code; the plan is checked again when the code is exchanged.
 import 'server-only';
 import { createCipheriv, createDecipheriv, createHash, createPrivateKey, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { connectToDatabase } from '@/database/mongoose';
@@ -19,7 +19,7 @@ const terminalApiUrl = () => (process.env.TERMINAL_API_URL || 'https://terminal-
 export const terminalRedirectUri = () => `${terminalApiUrl()}/app/sign-in/okta/callback`;
 export const ssoIssuer = (req?: Request) => `${appOrigin(req)}/terminal-sso`;
 
-export const TERMINAL_PLANS = new Set(['elite', 'unlimited']);
+export const TERMINAL_PLANS = new Set(['pro', 'elite', 'unlimited']);
 export async function terminalAllowed(userId: string, email: string | null | undefined): Promise<boolean> {
     const account = await getAccount(userId, email);
     return TERMINAL_PLANS.has(account.plan);

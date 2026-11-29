@@ -78,9 +78,9 @@ describe('terminal single sign-on', () => {
         expect((await sso.exchangeTerminalCode(tokenForm(code2))).ok).toBe(false);
     });
 
-    it('refuses a member whose plan is no longer Elite at exchange time', async () => {
+    it('refuses a member whose plan lapsed to free before the exchange', async () => {
         const code = await sso.createTerminalCode({ userId: 'u1', email: 'a@x.com', name: '', nonce: 'n', challenge });
-        plan.value = 'pro';
+        plan.value = 'free';
         const r = await sso.exchangeTerminalCode(tokenForm(code));
         expect(r).toMatchObject({ ok: false, error: 'access_denied' });
     });
