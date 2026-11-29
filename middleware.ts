@@ -15,8 +15,10 @@ export async function middleware(request: NextRequest) {
     }
 
     // Signed in while an AI assistant was waiting for approval (/oauth/authorize): go back to the consent page.
+    // Signed in while the terminal was waiting (/terminal-sso/authorize): go back there to finish its sign-in.
     const pending = request.cookies.get('hf_oauth_return')?.value;
-    if (pending?.startsWith('/connect/approve?') && request.nextUrl.pathname !== '/connect/approve') {
+    const resumable = pending?.startsWith('/connect/approve?') || pending?.startsWith('/terminal-sso/authorize?');
+    if (pending && resumable && request.nextUrl.pathname !== pending.split('?')[0]) {
         const res = NextResponse.redirect(new URL(pending, request.url));
         res.cookies.delete('hf_oauth_return');
         return res;
