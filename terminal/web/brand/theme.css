@@ -58,3 +58,13 @@ button svg use[href*="okta"],
 button svg use[*|href*="okta"] {
   display: none;
 }
+
+/* Sidebar and sign-in logo: the default box is sized for FINOS's small mark. */
+img[src="/brand/logo-dark.svg"],
+img[src="/brand/logo-light.svg"] {
+  height: 34px !important;
+  width: auto !important;
+  max-width: 190px !important;
+  object-fit: contain;
+  object-position: left center;
+}
