@@ -4,7 +4,7 @@
 set -e
 mkdir -p "$HOME/.openbb_platform"
 cat > "$HOME/.openbb_platform/user_settings.json" <<JSON
-{"credentials": {"fred_api_key": "${FRED_API_KEY:-}", "bls_api_key": "${BLS_API_KEY:-}", "eia_api_key": "${EIA_API_KEY:-}", "tiingo_token": "${TIINGO_API_KEY:-}"},
+{"credentials": {"fred_api_key": "${FRED_API_KEY:-}", "bls_api_key": "${BLS_API_KEY:-}", "eia_api_key": "${EIA_API_KEY:-}"},
  "preferences": {"output_type": "OBBject"}}
 JSON
 (python /home/obb/summary.py || true) &

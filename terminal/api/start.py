@@ -86,23 +86,30 @@ try:
     # organization's admin user type, so each listed admin gets it (no-op when already admin).
     for email in admins[1:] if entity else []:
         admin("user", "move", "--entity-uuid", entity, "--email", email, "--role", "admin")
-    data_url = os.environ.get("TERMINAL_DATA_URL", "http://terminal-data.railway.internal:6900").strip()
-    if entity and data_url:
+    # Two OpenBB engines: official sources on OpenBB 2.x, licensed vendors (Tiingo) on 1.x.
+    engines = {
+        "HIVRA Data": os.environ.get("TERMINAL_DATA_URL", "http://terminal-data.railway.internal:6900").strip(),
+        "HIVRA Markets": os.environ.get("TERMINAL_MARKETS_URL", "http://terminal-markets.railway.internal:6900").strip(),
+    }
+    if entity:
         current = admin("data-backend", "list", entity) or []
         if isinstance(current, dict):
             current = current.get("items") or current.get("data") or []
         rows = [b for b in current if isinstance(b, dict)] if isinstance(current, list) else []
         print(f"[terminal] organization data backends: {[(b.get('name'), b.get('url')) for b in rows]}", flush=True)
         names = {b.get("name"): str(b.get("url") or "").rstrip("/") for b in rows}
-        # Re-adding drops the roles' access to it, so touch it only when the address really changed.
-        if names.get("HIVRA Data") != data_url.rstrip("/"):
-            if "HIVRA Data" in names:
-                admin("data-backend", "delete", entity, "--name", "HIVRA Data")
-            admin("data-backend", "add", entity, "--name", "HIVRA Data", "--url", data_url)
-            print(f"[terminal] data backend HIVRA Data -> {data_url}", flush=True)
-        # Unlock it for the roles (source level only; its panels are chosen in Admin).
         roles = [r.strip() for r in os.environ.get("TERMINAL_DATA_ROLES", "Agent User").split(",") if r.strip()]
-        subprocess.run([py, "terminal_grant_data.py", entity, "HIVRA Data", data_url, *roles])
+        for name, url in engines.items():
+            if not url:
+                continue
+            # Re-adding drops the roles' access to it, so touch it only when the address really changed.
+            if names.get(name) != url.rstrip("/"):
+                if name in names:
+                    admin("data-backend", "delete", entity, "--name", name)
+                admin("data-backend", "add", entity, "--name", name, "--url", url)
+                print(f"[terminal] data backend {name} -> {url}", flush=True)
+            # Members' role gets the source and every panel it has no entry for yet.
+            subprocess.run([py, "terminal_grant_data.py", entity, name, url, *roles])
     plugins_dir = pathlib.Path(os.environ.get("WIDGET_PLUGINS_DIR", ""))
     if plugins_dir.is_dir():
         admin("plugin", "rescan")
