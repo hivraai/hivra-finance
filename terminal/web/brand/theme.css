@@ -1,44 +1,59 @@
-/* HIVRA Terminal theme: black, amber accent, dense monospace. Loaded by WL_STYLESHEET=/brand/theme.css.
-   Palette steps are overridden so every semantic property that refers to them follows. */
+/* HIVRA Terminal theme = finance.hivra.ai's dark palette (app/globals.css :root), same oklch values.
+   Graphite near-black surfaces, HIVRA blue (#3A6FD8 family), Inter for text, Poppins for headings.
+   Loaded by WL_STYLESHEET=/brand/theme.css; fonts are self-hosted in /brand/fonts (fonts.css). */
+@import url("/brand/fonts/fonts.css");
+
 :root,
 .dark {
-  --font-family: "Cascadia Mono", Consolas, "SF Mono", Menlo, "Roboto Mono", "DejaVu Sans Mono", monospace;
+  --font-family: "Inter";
 
-  /* Brand: amber */
-  --color-main-50: #ffc266;
-  --color-main-100: #ff9f1a;
-  --color-main-200: #c77700;
-  --color-main-contrast: #000000;
+  /* Brand: HIVRA blue */
+  --color-main-50: oklch(0.76 0.12 262);   /* brand-ink */
+  --color-main-100: oklch(0.64 0.16 262);  /* brand */
+  --color-main-200: oklch(0.56 0.165 262); /* brand-strong, #3A6FD8 */
+  --color-main-contrast: oklch(0.99 0 0);
 
-  /* Neutral blacks instead of FINOS teal-navy */
-  --color-base-100: #000000;
-  --color-dark-50: #9a9a9a;
-  --color-dark-100: #7a7a7a;
-  --color-dark-200: #5e5e5e;
-  --color-dark-300: #4a4a4a;
-  --color-dark-400: #3a3a3a;
-  --color-dark-500: #303030;
-  --color-dark-600: #262626;
-  --color-dark-700: #1d1d1d;
-  --color-dark-750: #171717;
-  --color-dark-800: #111111;
-  --color-dark-850: #0b0b0b;
-  --color-dark-900: #060606;
+  /* Graphite steps, from finance.hivra.ai: page, side, frame, canvas, card, hover, line, line-strong, faint, muted */
+  --color-base-100: oklch(0.13 0.006 265);
+  --color-dark-900: oklch(0.165 0.007 265);
+  --color-dark-850: oklch(0.185 0.007 265);
+  --color-dark-800: oklch(0.205 0.007 265);
+  --color-dark-750: oklch(0.235 0.008 265);
+  --color-dark-700: oklch(0.27 0.008 265);
+  --color-dark-600: oklch(0.29 0.008 265);
+  --color-dark-500: oklch(0.33 0.009 265);
+  --color-dark-400: oklch(0.36 0.01 265);
+  --color-dark-300: oklch(0.45 0.011 265);
+  --color-dark-200: oklch(0.55 0.012 265);
+  --color-dark-100: oklch(0.62 0.012 265);
+  --color-dark-50: oklch(0.74 0.012 265);
+  --color-light-100: oklch(0.95 0.006 265);
+  --color-light-50: oklch(0.97 0.004 265);
 
   /* Market colors */
-  --color-success-100: #26d07c;
-  --color-error-100: #ff4d4d;
-  --link-color: #ffb547;
+  --color-success-100: oklch(0.70 0.164 150);
+  --color-error-100: oklch(0.70 0.162 25);
+  --color-warning-100: oklch(0.76 0.119 70);
+  --link-color: oklch(0.76 0.12 262);
 }
 
 .dark {
-  --surface-page: #000000;
-  --surface-header: #060606;
-  --surface-card: #0b0b0b;
-  --general-label: #e8e8e8;
+  --surface-page: oklch(0.13 0.006 265);
+  --surface-header: oklch(0.165 0.007 265);
+  --surface-card: oklch(0.235 0.008 265);
+  --general-label: oklch(0.95 0.006 265);
 }
 
-/* Sign-in button: the provider is HIVRA, not Okta (the label is replaced in the bundle; hide Okta's mark). */
+h1, h2, h3, h4 {
+  font-family: "Poppins", "Inter", system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sign-in button: the provider is HIVRA (label replaced in the bundle); hide Okta's mark. */
 button svg use[href*="okta"],
 button svg use[*|href*="okta"] {
   display: none;
