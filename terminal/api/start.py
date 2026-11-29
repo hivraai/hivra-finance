@@ -102,7 +102,7 @@ try:
             print(f"[terminal] data backend HIVRA Data -> {data_url}", flush=True)
         # Unlock it for the roles (source level only; its panels are chosen in Admin).
         roles = [r.strip() for r in os.environ.get("TERMINAL_DATA_ROLES", "Agent User").split(",") if r.strip()]
-        subprocess.run([py, "terminal_grant_data.py", entity, "HIVRA Data", *roles])
+        subprocess.run([py, "terminal_grant_data.py", entity, "HIVRA Data", data_url, *roles])
     plugins_dir = pathlib.Path(os.environ.get("WIDGET_PLUGINS_DIR", ""))
     if plugins_dir.is_dir():
         admin("plugin", "rescan")

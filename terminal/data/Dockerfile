@@ -12,7 +12,8 @@ RUN pip install \
     "openbb-equity>=2" "openbb-economy>=2" "openbb-fixedincome>=2" "openbb-news>=2" "openbb-etf>=2" "openbb-index>=2" \
     "openbb-derivatives>=2" "openbb-commodity>=2" "openbb-currency>=2" "openbb-crypto>=2" \
     "openbb-sec>=2" "openbb-fred>=2" "openbb-federal-reserve>=2" "openbb-cboe>=2" "openbb-oecd>=2" "openbb-imf>=3" "openbb-bls>=2" \
-    "openbb-government-us>=2" "openbb-ecb>=2" "openbb-finra>=2" "openbb-us-eia>=2" "openbb-cftc>=2"
+    "openbb-government-us>=2" "openbb-ecb>=2" "openbb-finra>=2" "openbb-us-eia>=2" "openbb-cftc>=2" \
+    "openbb-charting>=2"
 COPY start.sh /start.sh
 COPY summary.py hivra_app.py /home/obb/
 USER obb
