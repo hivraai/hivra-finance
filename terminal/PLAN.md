@@ -14,6 +14,15 @@ Bloomberg name or marks in the product.
 
 Verified in Chrome: AAPL chart + statements load; changing the ticker to MSFT moved the linked panels.
 
+## Order book map (2026-11-30, office PC)
+
+Two panels in the **HIVRA Finance** source, category "Crypto order book": **Order book map** (resting
+bids/asks by distance from price, 0-1 / 1-2 / 2-5 / 5-10 %, 15 min columns, 25 h, summed across
+Hyblock's exchanges) and **Liquidation map** (Hyblock's predicted liquidation buckets, +-12 % of price).
+Code: `lib/terminal/hyblock.ts` + `lib/terminal/widgets.ts`. Off until **HYBLOCK_API_KEY** is set in the
+finance Vercel project. A failed band shows its error; a gap is never drawn as zero. Plan scope and
+whether Hyblock's terms allow showing it to paying members: unchecked.
+
 ## Open items
 
 1. **News on the Stock page errors** ("no permission to access the News API"): the Tiingo key is

@@ -7,17 +7,21 @@ import { SIGNAL_VIEWS } from '@/lib/signals/tools';
 import { formatCell } from '@/lib/signals/format';
 import { runTool } from '@/lib/agent/tools';
 import type { TerminalMember } from './identity';
+import { cleanCoin, hyblockConfigured, lastPrice, loadBook, loadLiq, type Band } from './hyblock';
 import en from '@/messages/en.json';
 
 const S = en.Signals as unknown as { col: Record<string, string>; val: Record<string, string>; views: Record<string, { title: string; sub?: string }>; disclaimer: string };
 
 type Param = Record<string, unknown>;
 const symbolParam = (value: string): Param => ({ paramName: 'symbol', type: 'text', label: 'Ticker', value, placeholder: 'SPY' });
+const coinParam: Param = { paramName: 'coin', type: 'text', label: 'Coin', value: 'BTC', placeholder: 'BTC' };
 
 // Panels other than the signal screens.
 const EXTRA = {
     chain: { name: 'Option chain', description: 'Option chain for one ticker around the money: bid, ask, mid, IV, delta, volume and open interest for calls and puts at one expiry, with the expiries list (last close, Databento).', params: [symbolParam('SPY'), { paramName: 'expiry', type: 'text', label: 'Expiry', value: '', placeholder: 'YYYY-MM-DD (nearest)' }, { paramName: 'strikes', type: 'number', label: 'Strikes each side', value: 10 }], grid: { w: 20, h: 16 } },
     technicals: { name: 'Technicals', description: 'Daily technical summary for one ticker: last price, change, moving averages, RSI, volatility and 52-week range (consolidated US tape, split-adjusted).', params: [symbolParam('SPY')], grid: { w: 12, h: 12 } },
+    orderbook: { name: 'Order book map', category: 'Crypto order book', description: 'Resting limit orders by distance from price for one coin, summed across exchanges (Hyblock Capital): asks above and bids below, within 0–1%, 1–2%, 2–5% and 5–10%, every 15 minutes for the last 25 hours.', params: [coinParam], grid: { w: 24, h: 14 } },
+    liquidations: { name: 'Liquidation map', category: 'Crypto order book', description: 'Predicted liquidation levels by price for one coin (Hyblock Capital model, an estimate): shorts liquidated above price, longs below.', params: [coinParam], grid: { w: 16, h: 16 } },
 } as const;
 
 export function widgetsJson(base: string) {
@@ -39,8 +43,9 @@ export function widgetsJson(base: string) {
     }
     for (const [id, x] of Object.entries(EXTRA)) {
         out[`hivra_${id}`] = {
-            name: `HIVRA · ${x.name}`, description: x.description, category: 'Options', source: ['HIVRA Finance'],
+            name: `HIVRA · ${x.name}`, description: x.description, category: 'category' in x ? x.category : 'Options', source: ['HIVRA Finance'],
             type: 'html', endpoint: `${base}/w/${id}`, params: x.params, gridData: x.grid, staleTime: 60_000,
+            ...('category' in x ? { refetchInterval: 300_000 } : {}),
         };
     }
     return out;
@@ -146,6 +151,59 @@ async function technicalsPanel(q: URLSearchParams, m: TerminalMember) {
     return `<div class="hd"><span class="tk">${esc(symbol)}</span><span>daily</span></div><table><tbody>${rows}</tbody></table><div class="foot">${esc(String(d.note ?? ''))}</div>`;
 }
 
+const cnum = (n: number) => (Math.abs(n) >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : Math.abs(n) >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : Math.abs(n) >= 1e3 ? `${Math.round(n / 1e3)}K` : `${Math.round(n)}`);
+const utc = (s: number) => new Date(s * 1000).toISOString().slice(5, 16).replace('T', ' ') + ' UTC';
+const NO_KEY = '<div class="msg">The order book map needs a Hyblock Capital key (HYBLOCK_API_KEY). It switches on as soon as the key is set.</div>';
+
+async function bookPanel(q: URLSearchParams, theme: string) {
+    if (!hyblockConfigured()) return NO_KEY;
+    const p = theme === 'light' ? PALETTE.light : PALETTE.dark;
+    const coin = cleanCoin(q.get('coin'));
+    const [bands, px] = await Promise.all([loadBook(coin), lastPrice(coin)]);
+    const ok = bands.filter((b): b is Extract<Band, { t: number[] }> => 't' in b);
+    const cols = Math.max(0, ...ok.map((b) => b.t.length));
+    const hex = (side: 'bid' | 'ask') => (side === 'ask' ? p.down : p.up);
+    const rgb = (h: string) => `${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)}`;
+    const rows: string[] = [];
+    const row = (b: Band, side: 'bid' | 'ask') => {
+        const lab = `<span class="muted">${side === 'ask' ? 'Asks' : 'Bids'} ${esc(b.name)}</span>`;
+        if (!('t' in b)) { rows.push(`${lab}<span class="down">${esc(b.error)}</span><span></span>`); return; }
+        const v = b[side], mx = Math.max(...v, 1), c = rgb(hex(side));
+        const cells = `${'<i></i>'.repeat(cols - v.length)}${v.map((x, i) => `<i title="${esc(utc(b.t[i]))} · ${side === 'ask' ? 'asks' : 'bids'} ${esc(b.name)}: ${cnum(x)}" style="background:rgba(${c},${(0.08 + 0.92 * x / mx).toFixed(2)})"></i>`).join('')}`;
+        rows.push(`${lab}<span class="cells">${cells}</span><span class="n ${side === 'ask' ? 'down' : 'up'}">${cnum(v[v.length - 1])}</span>`);
+    };
+    [...bands].reverse().forEach((b) => row(b, 'ask'));
+    rows.push(`<span>Price</span><span style="border-top:1px dashed ${p.muted}"></span><span class="n">${px ? '$' + Math.round(px).toLocaleString('en-US') : ''}</span>`);
+    bands.forEach((b) => row(b, 'bid'));
+    const first = ok.find((b) => b.t.length === cols);
+    const newest = first ? first.t[first.t.length - 1] : 0;
+    const stale = newest && Date.now() / 1000 - newest > 3600;
+    const head = `<div class="hd"><span><span class="tk">${esc(coin)}</span> order book by distance from price${ok[0]?.exchanges ? ` · ${ok[0].exchanges} exchanges` : ''}</span><span>${newest ? `last column ${esc(utc(newest))}` : ''}${stale ? ' · <span class="down">stale</span>' : ''}</span></div>`;
+    const axis = first ? `<div class="hd"><span style="padding-left:84px">${esc(utc(first.t[0]))}</span><span>${esc(utc(newest))}</span></div>` : '';
+    const css = `<style>.ob{display:grid;grid-template-columns:76px minmax(0,1fr) 56px;gap:2px 8px;align-items:center;padding:4px 8px;font-size:11px}.ob>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ob .n{text-align:right}.ob .cells{display:grid;grid-template-columns:repeat(${Math.max(cols, 1)},minmax(0,1fr));gap:1px;height:18px}.ob i{display:block;border-radius:1px}</style>`;
+    return `${css}${head}<div class="ob">${rows.join('')}</div>${axis}<div class="foot">Resting limit orders summed across exchanges by Hyblock Capital; each row is shaded against its own range. Orders can be pulled before price gets there. Not financial advice.</div>`;
+}
+
+async function liqPanel(q: URLSearchParams, theme: string) {
+    if (!hyblockConfigured()) return NO_KEY;
+    const p = theme === 'light' ? PALETTE.light : PALETTE.dark;
+    const coin = cleanCoin(q.get('coin'));
+    const [liq, px] = await Promise.all([loadLiq(coin), lastPrice(coin)]);
+    let bk = liq.buckets.filter((b) => !px || Math.abs((b.lo + b.hi) / 2 / px - 1) <= 0.12);
+    if (bk.length > 40) bk = [...bk].sort((a, b) => b.size - a.size).slice(0, 40).sort((a, b) => b.lo - a.lo);
+    const mx = Math.max(1, ...bk.map((b) => b.size));
+    let placed = false;
+    const rows = bk.map((b) => {
+        const mark = !placed && px && b.hi < px ? ((placed = true), `<tr><td class="tk">$${Math.round(px).toLocaleString('en-US')}</td><td><div style="border-top:1px dashed ${p.muted}"></div></td><td class="n muted">price</td></tr>`) : '';
+        const short = /short/i.test(b.side) || (!/long/i.test(b.side) && !!px && b.lo > px);
+        return `${mark}<tr><td>$${Math.round(b.lo).toLocaleString('en-US')}</td><td style="width:100%"><div title="${esc(b.side)} · $${Math.round(b.lo)}–$${Math.round(b.hi)}: ${cnum(b.size)}" style="height:9px;border-radius:2px;width:${Math.max(1, (100 * b.size) / mx).toFixed(1)}%;background:${short ? p.down : p.up}"></div></td><td class="n muted">${cnum(b.size)}</td></tr>`;
+    }).join('');
+    const stale = Date.now() / 1000 - liq.t > 3600;
+    return `<div class="hd"><span><span class="tk">${esc(coin)}</span> predicted liquidations ±12% of price</span><span>model ${esc(utc(liq.t))}${stale ? ' · <span class="down">stale</span>' : ''}</span></div>
+<table><tbody>${rows || '<tr><td class="msg">No liquidation levels near price.</td></tr>'}</tbody></table>
+<div class="foot">Hyblock Capital's estimate from open interest and leverage, not orders on the book; real liquidations come in lower. Not financial advice.</div>`;
+}
+
 export async function renderWidget(id: string, q: URLSearchParams, m: TerminalMember): Promise<string> {
     const theme = q.get('theme') === 'light' ? 'light' : 'dark';
     try {
@@ -153,6 +211,8 @@ export async function renderWidget(id: string, q: URLSearchParams, m: TerminalMe
         const body = view ? await signalPanel(view, q, theme)
             : id === 'chain' ? await chainPanel(q, m)
             : id === 'technicals' ? await technicalsPanel(q, m)
+            : id === 'orderbook' ? await bookPanel(q, theme)
+            : id === 'liquidations' ? await liqPanel(q, theme)
             : null;
         return page(theme, body ?? '<div class="msg">Unknown panel.</div>');
     } catch (e) {
